@@ -1,0 +1,106 @@
+1. Architektur & technische Entscheidungen
+
+Die Anwendung wurde als standalone RESTful HTTP-Server in C# umgesetzt.
+Dabei wurde kein ASP.NET oder MVC-Framework verwendet, sondern ein eigener HTTP-Server auf Basis von HttpListener.
+
+
+Architekturüberblick
+Die Architektur folgt einer einfachen Schichtenstruktur:
+
+Endpoints / Routing:
+Verarbeitung der HTTP-Requests
+Validierung von Eingaben
+Weiterleitung an die Business-Logik
+
+Services/Helper:
+Geschäftslogik (z.B. Filter, Leaderboard)
+Wiederverwendbare Logik
+
+Repositories:
+Datenzugriff auf PostgreSQL
+Trennung von Business-Logik und Persistenz
+
+Models / DTOs:
+Repräsentation der Datenobjekte
+
+Middleware:
+Token-basierte Authentifizierung
+Schutz aller Endpoints außer Login/Register
+
+Diese Trennung erhöht die Testbarkeit und Übersichtlichkeit des Codes.
+
+2. Persistenz & Datenbank
+
+Die Daten werden persistent in einer PostgreSQL-Datenbank gespeichert.
+Die Verbindung erfolgt über Npgsql.
+
+Grund:
+
+PostgreSQL ist robust und weit verbreitet
+Docker-Unterstützung vereinfacht Setup und Präsentation
+Klare Trennung zwischen Code und Datenhaltung
+
+Alle Kernobjekte (User, Media, Ratings, Favorites, Likes) werden in der Datenbank gespeichert.
+
+
+3. Authentifizierung & Sicherheit
+
+Die Anwendung verwendet eine token-basierte Authentifizierung:
+Beim Login wird ein Token erzeugt
+Der Token wird serverseitig gespeichert
+Jeder geschützte Endpoint prüft den Token über Middleware
+Requests ohne gültigen Token werden mit Fehlercodes abgelehnt
+
+
+
+4. Unit-Test-Strategie
+
+Zur Qualitätssicherung wurden 20 Unit-Tests implementiert.
+
+Getestet wurden insbesondere:
+Authentifizierung & Token-Handling
+Zentrale Repository Funktionens (z. B. Media- und User-Logik)
+Hilfsfunktionen zur Validierung und Datenverarbeitung
+
+
+5. Probleme & Lösungen
+
+Problem 1: Token-Handling ohne Framework
+Problem:
+Ohne ASP.NET musste Authentifizierung manuell umgesetzt werden.
+Lösung:
+Eigene Middleware zur Token-Prüfung, die vor jedem geschützten Endpoint ausgeführt wird.
+
+Problem 2: Flexible Suche & Filter
+Problem:
+Viele kombinierbare Query-Parameter (Titel, Genre, Typ, Rating, Sortierung).
+Lösung:
+Zentrale Filter- und Sortier-Helper, die schrittweise angewendet werden.
+
+Problem 3: Empfehlungen
+Problem:
+Empfehlungen sollten nachvollziehbarer sein
+Lösung:
+Genre Ähnlichkeit basierend auf bewerteten Medien
+Vergleich von Genre, Medientyp und Altersfreigabe, um ähnliche Inhalte zu bemerken.
+
+
+6. Zeitaufwand (geschätzt)
+
+Bereich				Zeit
+Projektsetup & Architektur	ca. 6 h
+Auth und User			ca. 8 h
+Media CRUD			ca. 5 h
+Ratings & Favorites		ca. 7,5 h
+Suche / Filter / Sortierung	ca. 6 h
+Empfehlungen & Leaderboard	ca. 4 h
+Unit-Tests			ca. 2 h
+Debugging und Feinschliff	ca. 4 h
+
+Gesamt: ca. 42,5 Stunden
+
+
+7. Abschluss
+
+Alle MUST-HAVES aus der Angabe und Checkliste wurden umgesetzt.
+Die Anwendung ist vollständig lauffähig, getestet und über Postman funktionsfähig.
