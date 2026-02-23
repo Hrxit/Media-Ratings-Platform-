@@ -10,3 +10,9 @@ services:
       POSTGRES_PASSWORD: mrppassword
     ports:
       - "5432:5432"
+    volumes:
+      - ./schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+      - mrp_data:/var/lib/postgresql/data
+
+volumes:
+  mrp_data:

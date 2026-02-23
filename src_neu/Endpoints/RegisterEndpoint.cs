@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Net;
 using System.Text;
@@ -14,15 +14,36 @@ namespace MRP.Endpoints
 
         public void Handle(HttpListenerRequest request, HttpListenerResponse response)
         {
+            Console.WriteLine("REGISTER HANDLING START");
+
             try
             {
                 using var reader = new StreamReader(request.InputStream, request.ContentEncoding);
                 var body = reader.ReadToEnd();
 
+                
+                Console.WriteLine("RAW BODY:");
+                Console.WriteLine(body);
+
                 var user = JsonConvert.DeserializeObject<User>(body);
 
-                if (user == null ||
-                    string.IsNullOrWhiteSpace(user.Username) ||
+                
+                Console.WriteLine("DESERIALIZED USERNAME:");
+                Console.WriteLine(user?.Username);
+                Console.WriteLine("DESERIALIZED PASSWORD:");
+                Console.WriteLine(user?.Password);
+
+                if (user == null)
+                {
+                    SendJson(response, 400, new { error = "Invalid request body" });
+                    return;
+                }
+
+                
+                user.Username = user.Username?.Trim().ToLower();
+                user.Password = user.Password?.Trim();
+
+                if (string.IsNullOrWhiteSpace(user.Username) ||
                     string.IsNullOrWhiteSpace(user.Password))
                 {
                     SendJson(response, 400, new { error = "Invalid request body" });
@@ -36,7 +57,11 @@ namespace MRP.Endpoints
                 }
 
                 _userRepository.CreateUser(user);
-                SendJson(response, 201, new { message = "User registered successfully" });
+
+                SendJson(response, 201, new
+                {
+                    message = "User registered successfully"
+                });
             }
             catch (Exception ex)
             {

@@ -87,7 +87,7 @@ namespace MRP.Repositories
             string? mediaType,
             int? releaseYear,
             int? ageRestriction,
-            double? minRating,
+            double? minRating,          //media Crud, rating -> like update , rating  avarge calculation, confirmation, comments requiere confirmation, search and filter media, 
             string? sortBy)
         {
             using var conn = new NpgsqlConnection(DatabaseConfig.ConnectionString);
@@ -173,6 +173,6 @@ namespace MRP.Repositories
             }
 
             return list;
-        }
+        }                   //media update fehlt
     }
 }
