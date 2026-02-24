@@ -61,6 +61,75 @@ namespace MRP.Repositories
             return mediaId;
         }
 
+
+        public void UpdateMedia(
+            int mediaId,
+            int userId,
+            string title,
+            string? description,
+            string mediaType,
+            int? releaseYear,
+            int? ageRestriction,
+            IEnumerable<string> genres)
+        {
+            using var conn = new NpgsqlConnection(DatabaseConfig.ConnectionString);
+            conn.Open();
+
+            using var tx = conn.BeginTransaction();
+
+            const string updateMediaSql = @"
+                UPDATE media
+                SET title = @title,
+                    description = @desc,
+                    media_type = @type,
+                    release_year = @year,
+                    age_restriction = @age
+                WHERE id = @id AND creator_user_id = @user;
+            ";
+
+            using (var updateCmd = new NpgsqlCommand(updateMediaSql, conn))
+            {
+                updateCmd.Parameters.AddWithValue("@title", title);
+                updateCmd.Parameters.AddWithValue("@desc", (object?)description ?? DBNull.Value);
+                updateCmd.Parameters.AddWithValue("@type", mediaType);
+                updateCmd.Parameters.AddWithValue("@year", (object?)releaseYear ?? DBNull.Value);
+                updateCmd.Parameters.AddWithValue("@age", (object?)ageRestriction ?? DBNull.Value);
+                updateCmd.Parameters.AddWithValue("@id", mediaId);
+                updateCmd.Parameters.AddWithValue("@user", userId);
+
+                if (updateCmd.ExecuteNonQuery() == 0)
+                    throw new Exception("Media not found or not owned by user");
+            }
+
+            const string deleteGenresSql = @"
+                DELETE FROM media_genres
+                WHERE media_id = @mediaId;
+            ";
+
+            using (var deleteCmd = new NpgsqlCommand(deleteGenresSql, conn))
+            {
+                deleteCmd.Parameters.AddWithValue("@mediaId", mediaId);
+                deleteCmd.ExecuteNonQuery();
+            }
+
+            const string insertGenreSql = @"
+                INSERT INTO media_genres (media_id, genre)
+                VALUES (@mediaId, @genre);
+            ";
+
+            foreach (var genre in genres)
+            {
+                using var insertCmd = new NpgsqlCommand(insertGenreSql, conn);
+                insertCmd.Parameters.AddWithValue("@mediaId", mediaId);
+                insertCmd.Parameters.AddWithValue("@genre", genre);
+                insertCmd.ExecuteNonQuery();
+            }
+
+            tx.Commit();
+        }
+
+
+
         //delete media
         public void DeleteMedia(int mediaId, int userId)
         {
@@ -80,6 +149,47 @@ namespace MRP.Repositories
                 throw new Exception("Media not found or not owned by user");
         }
 
+
+        public object? GetById(int mediaId)
+        {
+            using var conn = new NpgsqlConnection(DatabaseConfig.ConnectionString);
+            conn.Open();
+
+            const string sql = @"
+                SELECT
+                    m.id,
+                    m.title,
+                    m.description,
+                    m.media_type,
+                    m.release_year,
+                    m.age_restriction,
+                    COALESCE(ar.average_rating, 0) AS rating
+                FROM media m
+                LEFT JOIN media_average_rating ar ON ar.media_id = m.id
+                WHERE m.id = @id;
+            ";
+
+            using var cmd = new NpgsqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@id", mediaId);
+
+            using var reader = cmd.ExecuteReader();
+            if (!reader.Read())
+                return null;
+
+            return new
+            {
+                id = reader.GetInt32(0),
+                title = reader.GetString(1),
+                description = reader.IsDBNull(2) ? null : reader.GetString(2),
+                mediaType = reader.GetString(3),
+                releaseYear = reader.IsDBNull(4) ? (int?)null : reader.GetInt32(4),
+                ageRestriction = reader.IsDBNull(5) ? (int?)null : reader.GetInt32(5),
+                rating = reader.GetDouble(6)
+            };
+        }
+
+
+
         //search/filter media
         public IEnumerable<object> Search(
             string? title,
@@ -87,7 +197,7 @@ namespace MRP.Repositories
             string? mediaType,
             int? releaseYear,
             int? ageRestriction,
-            double? minRating,          //media Crud, rating -> like update , rating  avarge calculation, confirmation, comments requiere confirmation, search and filter media, 
+            double? minRating,          //media Crud(x), rating -> like update , rating  avarge calculation, confirmation, comments requiere confirmation, search and filter media(x), 
             string? sortBy)
         {
             using var conn = new NpgsqlConnection(DatabaseConfig.ConnectionString);

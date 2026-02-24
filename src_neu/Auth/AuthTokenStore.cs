@@ -11,7 +11,7 @@ namespace MRP.Auth
         // erstellt token und speichert ihn
         public static string CreateToken(string username)
         {
-            var token = $"{username}-{Guid.NewGuid()}";
+            var token = $"{username}-mrpToken";
             _tokens[token] = username;
             return token;
         }

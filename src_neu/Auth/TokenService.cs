@@ -8,7 +8,7 @@ public static class TokenService
 
     public static string CreateToken(string username)
     {
-        string token = $"{username}-{Guid.NewGuid()}";
+        string token = $"{username}-mrpToken";
         tokens[token] = username;
         return token;
     }

@@ -23,14 +23,14 @@ namespace MRP.Endpoints
 
                 if (request.HttpMethod == "PUT")
                 {
-                    int ratingId = int.Parse(request.Url!.Segments[^1]);
+                    int ratingId = ParsePathInt(request, ^1);
                     HandleRate(request, response, userId, ratingId);
                     return;
                 }
 
                 if (request.HttpMethod == "DELETE")
                 {
-                    int ratingId = int.Parse(request.Url!.Segments[^1]);
+                    int ratingId = ParsePathInt(request, ^1);
                     _repo.DeleteRating(ratingId, userId);
                     response.StatusCode = 204;
                     response.Close();
@@ -39,7 +39,7 @@ namespace MRP.Endpoints
 
                 if (request.HttpMethod == "POST" && request.Url!.AbsolutePath.EndsWith("/confirm"))
                 {
-                    int ratingId = int.Parse(request.Url!.Segments[^2]);
+                    int ratingId = ParsePathInt(request, ^2);
                     _repo.ConfirmComment(ratingId, userId);
                     response.StatusCode = 200;
                     response.Close();
@@ -48,7 +48,7 @@ namespace MRP.Endpoints
 
                 if (request.HttpMethod == "POST" && request.Url!.AbsolutePath.EndsWith("/like"))
                 {
-                    int ratingId = int.Parse(request.Url!.Segments[^2]);
+                    int ratingId = ParsePathInt(request, ^2);
                     _repo.LikeRating(ratingId, userId);
                     response.StatusCode = 200;
                     response.Close();
@@ -75,14 +75,31 @@ namespace MRP.Endpoints
                 return;
             }
 
-            int mediaId = ratingId == null
-                ? int.Parse(request.Url!.Segments[^2])
-                : 0;
+            if (ratingId.HasValue)
+            {
+                _repo.UpdateRating(ratingId.Value, userId, data.Stars, data.Comment);
+                response.StatusCode = 200;
+                response.Close();
+                return;
+            }
 
+            int mediaId = ParsePathInt(request, ^2);
             _repo.RateMedia(mediaId, userId, data.Stars, data.Comment);
             response.StatusCode = 200;
             response.Close();
         }
+
+
+        private static int ParsePathInt(HttpListenerRequest request, Index fromEndIndex)
+        {
+            var part = request.Url!.Segments[fromEndIndex].Trim('/');
+            if (!int.TryParse(part, out var value))
+                throw new Exception($"Invalid path id '{part}'");
+
+            return value;
+        }
+
+
 
         private void SendJson(HttpListenerResponse response, int code, object payload)
         {

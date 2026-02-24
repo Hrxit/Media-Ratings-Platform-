@@ -21,11 +21,15 @@ namespace MRP.Endpoints
                         break;
 
                     case "GET":
-                        Search(request, response);
+                        GetOrSearch(request, response);
                         break;
 
                     case "DELETE":
                         Delete(request, response, userId);
+                        break;
+
+                    case "PUT":
+                        Update(request, response, userId);
                         break;
 
                     default:
@@ -62,6 +66,61 @@ namespace MRP.Endpoints
 
             HttpResponseHelper.Json(response, 201, new { id });
         }
+
+        private void GetOrSearch(HttpListenerRequest request, HttpListenerResponse response)
+        {
+            var mediaIdPart = request.Url!.Segments[^1].Trim('/');
+            if (request.Url.Segments.Length == 4 && int.TryParse(mediaIdPart, out var mediaId))
+            {
+                var media = _repo.GetById(mediaId);
+                if (media == null)
+                {
+                    HttpResponseHelper.Error(response, 404, "Media not found");
+                    return;
+                }
+
+                HttpResponseHelper.Json(response, 200, media);
+                return;
+            }
+
+            Search(request, response);
+        }
+
+
+
+        private void Update(HttpListenerRequest request, HttpListenerResponse response, int userId)
+        {
+            var mediaIdPart = request.Url!.Segments[^1].Trim('/');
+            if (!int.TryParse(mediaIdPart, out var mediaId))
+            {
+                HttpResponseHelper.Error(response, 400, "Bad request");
+                return;
+            }
+
+            var body = new StreamReader(request.InputStream).ReadToEnd();
+            var data = JsonConvert.DeserializeObject<CreateMediaRequest>(body);
+
+            if (data == null || string.IsNullOrWhiteSpace(data.Title) || string.IsNullOrWhiteSpace(data.MediaType))
+            {
+                HttpResponseHelper.Error(response, 400, "Bad request");
+                return;
+            }
+
+            _repo.UpdateMedia(
+                mediaId,
+                userId,
+                data.Title,
+                data.Description,
+                data.MediaType,
+                data.ReleaseYear,
+                data.AgeRestriction,
+                data.Genres
+            );
+
+            HttpResponseHelper.NoContent(response);
+        }
+
+
 
         private void Search(HttpListenerRequest request, HttpListenerResponse response)
         {

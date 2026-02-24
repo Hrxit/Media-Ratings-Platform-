@@ -30,6 +30,29 @@ namespace MRP.Repositories
             cmd.ExecuteNonQuery();
         }
 
+        public void UpdateRating(int ratingId, int userId, int stars, string? comment)
+        {
+            using var conn = new NpgsqlConnection(DatabaseConfig.ConnectionString);
+            conn.Open();
+
+            const string sql = @"
+                UPDATE ratings
+                SET stars = @stars,
+                    comment = @comment,
+                    comment_confirmed = FALSE
+                WHERE id = @id AND user_id = @user;
+            ";
+
+            using var cmd = new NpgsqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@id", ratingId);
+            cmd.Parameters.AddWithValue("@user", userId);
+            cmd.Parameters.AddWithValue("@stars", stars);
+            cmd.Parameters.AddWithValue("@comment", (object?)comment ?? DBNull.Value);
+
+            if (cmd.ExecuteNonQuery() == 0)
+                throw new Exception("Rating not found or not owned by user");
+        }
+
         public void DeleteRating(int ratingId, int userId)
         {
             using var conn = new NpgsqlConnection(DatabaseConfig.ConnectionString);

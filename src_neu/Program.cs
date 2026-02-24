@@ -22,11 +22,12 @@ namespace MRP
                 var request = context.Request;
                 var response = context.Response;
 
-                var path = request.Url!.AbsolutePath;
+                var rawPath = request.Url!.AbsolutePath;
+                var path = rawPath == "/" ? rawPath : rawPath.TrimEnd('/');
                 var method = request.HttpMethod;
 
-                
-                Console.WriteLine($"REQUEST: {method} {path}");
+
+                Console.WriteLine($"REQUEST: {method} {rawPath}");
 
                 if (method == "POST" && path == "/api/users/register")
                 {
@@ -45,16 +46,21 @@ namespace MRP
                     continue;
                 }
 
-                int userId = UserHelper.GetUserIdByUsername(username);
+                if (!UserHelper.TryGetUserIdByUsername(username, out var userId))
+                {
+                    HttpResponseHelper.Error(response, 401, "Unauthorized");
+                    continue;
+                }
+
 
 
                 if (path.StartsWith("/api/users/") && path.EndsWith("/profile"))
                 {
                     var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
 
-                    if (parts.Length == 4 && int.TryParse(parts[2], out int profileUserId))
+                    if (parts.Length == 4 && int.TryParse(parts[2], out _))
                     {
-                        new ProfileEndpoint().Handle(request, response, profileUserId);
+                        new ProfileEndpoint().Handle(request, response, userId);
                         continue;
                     }
                 }
@@ -67,7 +73,7 @@ namespace MRP
                     continue;
                 }
 
-                if (path.StartsWith("/api/media/") && method == "DELETE")
+                if (path.StartsWith("/api/media/") && (method == "GET" || method == "PUT" || method == "DELETE"))
                 {
                     new MediaEndpoint().Handle(request, response, userId);
                     continue;
