@@ -3,6 +3,7 @@ using System.IO;
 using System.Net;
 using System.Text;
 using Newtonsoft.Json;
+using Npgsql;
 using MRP.Repositories;
 
 namespace MRP.Endpoints
@@ -10,12 +11,14 @@ namespace MRP.Endpoints
     public class RatingEndpoint
     {
         private readonly RatingRepository _repo = new RatingRepository();
-
+        private readonly MediaRepository _mediaRepo = new MediaRepository();
         public void Handle(HttpListenerRequest request, HttpListenerResponse response, int userId)
         {
             try
             {
-                if (request.HttpMethod == "POST" && request.Url!.AbsolutePath.EndsWith("/rate"))
+                var path = request.Url!.AbsolutePath.TrimEnd('/');
+
+                if (request.HttpMethod == "POST" && path.EndsWith("/rate"))
                 {
                     HandleRate(request, response, userId);
                     return;
@@ -37,7 +40,7 @@ namespace MRP.Endpoints
                     return;
                 }
 
-                if (request.HttpMethod == "POST" && request.Url!.AbsolutePath.EndsWith("/confirm"))
+                if (request.HttpMethod == "POST" && path.EndsWith("/confirm"))
                 {
                     int ratingId = ParsePathInt(request, ^2);
                     _repo.ConfirmComment(ratingId, userId);
@@ -46,7 +49,7 @@ namespace MRP.Endpoints
                     return;
                 }
 
-                if (request.HttpMethod == "POST" && request.Url!.AbsolutePath.EndsWith("/like"))
+                if (request.HttpMethod == "POST" && path.EndsWith("/like"))
                 {
                     int ratingId = ParsePathInt(request, ^2);
                     _repo.LikeRating(ratingId, userId);
@@ -58,6 +61,15 @@ namespace MRP.Endpoints
                 response.StatusCode = 405;
                 response.Close();
             }
+            catch (PostgresException ex) when (ex.SqlState == "23503")
+            {
+                SendJson(response, 404, new { error = "Media or rating not found" });
+            }
+            catch (Exception ex) when (ex.Message.Contains("not found or not owned", StringComparison.OrdinalIgnoreCase))
+            {
+                SendJson(response, 404, new { error = ex.Message });
+            }
+
             catch (Exception ex)
             {
                 SendJson(response, 400, new { error = ex.Message });
@@ -84,6 +96,12 @@ namespace MRP.Endpoints
             }
 
             int mediaId = ParsePathInt(request, ^2);
+            if (_mediaRepo.GetById(mediaId) == null)
+            {
+                SendJson(response, 404, new { error = "Media not found" });
+                return;
+            }
+
             _repo.RateMedia(mediaId, userId, data.Stars, data.Comment);
             response.StatusCode = 200;
             response.Close();

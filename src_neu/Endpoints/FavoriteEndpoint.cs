@@ -16,7 +16,7 @@ namespace MRP.Endpoints
             {
                 if (request.HttpMethod == "POST")
                 {
-                    int mediaId = int.Parse(request.Url!.Segments[^2]);
+                    int mediaId = ParseMediaIdFromPath(request);
                     _repo.AddFavorite(userId, mediaId);
                     response.StatusCode = 200;
                     response.Close();
@@ -25,7 +25,7 @@ namespace MRP.Endpoints
 
                 if (request.HttpMethod == "DELETE")
                 {
-                    int mediaId = int.Parse(request.Url!.Segments[^2]);
+                    int mediaId = ParseMediaIdFromPath(request);
                     _repo.RemoveFavorite(userId, mediaId);
                     response.StatusCode = 204;
                     response.Close();
@@ -47,6 +47,21 @@ namespace MRP.Endpoints
                 SendJson(response, 400, new { error = ex.Message });
             }
         }
+        private static int ParseMediaIdFromPath(HttpListenerRequest request)
+        {
+            var segments = request.Url!.Segments;
+            for (var i = segments.Length - 1; i >= 0; i--)
+            {
+                var part = segments[i].Trim('/');
+                if (int.TryParse(part, out var value))
+                    return value;
+            }
+
+            throw new Exception("Invalid path id");
+        }
+
+
+
 
         private void SendJson(HttpListenerResponse response, int code, object payload)
         {
